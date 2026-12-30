@@ -24,6 +24,15 @@
 		"fabricloader": ">=0.16.14",
 		"minecraft": "~1.21.0",
 		"java": ">=21",
-		"fabric-api": "*"
+		"fabric-api": "*",
+		"yet_another_config_lib_v3": ">=3.6.1+1.21"
+	},
+	"entrypoints": {
+		"main": [
+			"com.ikairo.SimpleCopy"
+		],
+		"modmenu": [
+			"com.ikairo.config.ModMenuIntegration"
+		]
 	}
 }

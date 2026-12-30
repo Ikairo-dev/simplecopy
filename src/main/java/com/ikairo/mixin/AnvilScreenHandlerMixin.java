@@ -1,16 +1,19 @@
 package com.ikairo.mixin;
 
+import com.ikairo.config.SimpleCopyConfigManager;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.Inventory;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
 import net.minecraft.screen.AnvilScreenHandler;
 import net.minecraft.screen.ForgingScreenHandler;
 import net.minecraft.screen.Property;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 import org.apache.commons.lang3.StringUtils;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -40,6 +43,8 @@ public abstract class AnvilScreenHandlerMixin extends ForgingScreenHandler {
     @Unique
     private boolean isRemovingItem;
 
+    private Item reqMat = Registries.ITEM.get(Identifier.tryParse(SimpleCopyConfigManager.getConfig().requiredMaterial));
+
     public AnvilScreenHandlerMixin(int syncId, PlayerInventory inventory) {
         super(null, syncId, inventory, null);
     }
@@ -47,7 +52,7 @@ public abstract class AnvilScreenHandlerMixin extends ForgingScreenHandler {
     @Inject(method = "updateResult()V", at = @At("HEAD"))
     protected void checkIsDuplicating(CallbackInfo ci) {
        if(!isRemovingItem) {
-           isDuplicating = this.input.getStack(0).isOf(Items.BOOK)
+           isDuplicating = this.input.getStack(0).isOf(reqMat)
                    && this.input.getStack(1).contains(DataComponentTypes.STORED_ENCHANTMENTS);
        }
     }
@@ -72,7 +77,7 @@ public abstract class AnvilScreenHandlerMixin extends ForgingScreenHandler {
 
     @Inject(method = "updateResult()V", at = @At(value = "INVOKE", target = "Lnet/minecraft/inventory/CraftingResultInventory;setStack(ILnet/minecraft/item/ItemStack;)V", shift = At.Shift.AFTER))
     private void afterSetResult(CallbackInfo ci) {
-        if (isDuplicating && (!isRemovingItem || this.input.getStack(0).isOf(Items.BOOK))) {
+        if (isDuplicating && (!isRemovingItem || this.input.getStack(0).isOf(reqMat))) {
             ItemStack result = this.input.getStack(1).copy();
 
             if (!StringUtils.isBlank(this.newItemName)
@@ -88,7 +93,7 @@ public abstract class AnvilScreenHandlerMixin extends ForgingScreenHandler {
     @Redirect(method = "onTakeOutput", at = @At(value = "INVOKE", target = "Lnet/minecraft/inventory/Inventory;setStack(ILnet/minecraft/item/ItemStack;)V", ordinal = 0))
     private void decrementWhenDuplicating(Inventory instance, int i, ItemStack itemStack) {
         isRemovingItem = true;
-        if (this.input.getStack(0).getCount() > 1 && this.input.getStack(0).isOf(Items.BOOK) && !this.input.getStack(1).isEmpty()) {
+        if (this.input.getStack(0).getCount() > 1 && this.input.getStack(0).isOf(reqMat) && !this.input.getStack(1).isEmpty()) {
             if (player instanceof ServerPlayerEntity) {
                 this.input.getStack(0).decrement(1);
             }
@@ -108,13 +113,13 @@ public abstract class AnvilScreenHandlerMixin extends ForgingScreenHandler {
 
     @Redirect(method = "onTakeOutput", at = @At(value = "INVOKE", target = "Lnet/minecraft/screen/Property;set(I)V"))
     private void doNotResetLevelCost(Property instance, int i) {
-        if (!isDuplicating || !this.input.getStack(0).isOf(Items.BOOK)) {
+        if (!isDuplicating || !this.input.getStack(0).isOf(reqMat)) {
             instance.set(i);
         }
     }
 
     public ItemStack quickMove(PlayerEntity player, int slot) {
-        if (this.input.getStack(0).isOf(Items.BOOK)
+        if (this.input.getStack(0).isOf(reqMat)
                 && slot == 2
                 && !this.input.getStack(1).isEmpty()
                 && !player.isInCreativeMode()
